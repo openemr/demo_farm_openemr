@@ -33,7 +33,7 @@ startDemoWrapper() {
             count=2
             ;;
         four)
-            image="openemr/openemr:flex-3.24-php-8.5"
+            image="openemr/openemr:flex-3.25-php-8.5"
             count=3
             ;;
         five)
@@ -45,7 +45,7 @@ startDemoWrapper() {
             count=2
             ;;
         seven)
-            image="openemr/openemr:flex-3.24-php-8.4"
+            image="openemr/openemr:flex-3.25-php-8.4"
             count=2
             ;;
         eight)
@@ -57,15 +57,15 @@ startDemoWrapper() {
             count=2
             ;;
         ten)
-            image="openemr/openemr:flex-3.24-php-8.5"
+            image="openemr/openemr:flex-3.25-php-8.5"
             count=2
             ;;
         eleven)
-            image="openemr/openemr:flex-3.24-php-8.5"
+            image="openemr/openemr:flex-3.25-php-8.5"
             count=2
             ;;
         edu)
-            image="openemr/openemr:flex-3.24-php-8.5"
+            image="openemr/openemr:flex-3.25-php-8.5"
             count=2
             ;;
         *)
