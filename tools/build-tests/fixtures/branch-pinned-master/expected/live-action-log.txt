@@ -10,7 +10,7 @@ ACTION: chmod a+w /var/www/localhost/htdocs/openemr/interface/modules/zend_modul
 ACTION_CAPTURE: cat /home/openemr/github-key
 ACTION_CAPTURE: curl -H Authorization:\ token\  https://api.github.com/rate_limit
 ACTION_SH: composer install --no-dev &>> /var/www/localhost/htdocs/log/logSetup.txt
-ACTION_SH: npm install --unsafe-perm &>> /var/www/localhost/htdocs/log/logSetup.txt
+ACTION_SH: npm install &>> /var/www/localhost/htdocs/log/logSetup.txt
 ACTION_SH: npm run build &>> /var/www/localhost/htdocs/log/logSetup.txt
 ACTION_SH: composer global require phing/phing &>> /var/www/localhost/htdocs/log/logSetup.txt
 ACTION_SH: /root/.composer/vendor/bin/phing vendor-clean &>> /var/www/localhost/htdocs/log/logSetup.txt
