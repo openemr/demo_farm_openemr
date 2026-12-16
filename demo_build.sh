@@ -655,16 +655,16 @@ IPADDRESS=$DOCKERDEMO
   run_action_sh "composer install --no-dev &>> $LOG"
 
   if [ -f "$OPENEMR"/package.json ]; then
-   # install frontend dependencies (need unsafe-perm to run as root)
-   run_action_sh "npm install --unsafe-perm &>> $LOG"
+   # install frontend dependencies
+   run_action_sh "npm install &>> $LOG"
    # build css
    run_action_sh "npm run build &>> $LOG"
   fi
 
   if [ -f "$OPENEMR"/ccdaservice/package.json ]; then
-   # install ccdaservice dependencies (need unsafe-perm to run as root)
+   # install ccdaservice dependencies
    cd "$OPENEMR"/ccdaservice || exit 1
-   run_action_sh "npm install --unsafe-perm &>> $LOG"
+   run_action_sh "npm install &>> $LOG"
    cd "$OPENEMR" || exit 1
   fi
 
@@ -907,8 +907,8 @@ IPADDRESS=$DOCKERDEMO
    run_action_sh "composer install --no-dev &>> $LOG"
 
    if [ -f "$TMPDIR"/openemr/package.json ]; then
-    # install frontend dependencies (need unsafe-perm to run as root)
-    run_action_sh "npm install --unsafe-perm &>> $LOG"
+    # install frontend dependencies
+    run_action_sh "npm install &>> $LOG"
     # build css
     run_action_sh "npm run build &>> $LOG"
    fi
