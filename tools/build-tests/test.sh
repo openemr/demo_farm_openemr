@@ -113,8 +113,19 @@ setup_work_tree () {
             "$oe/ccdaservice/package.json" \
             "$oe/contrib/util/installScripts/InstallerAuto.php" \
             "$oe/swagger/openemr-api.yaml" \
-            "$oe/library/openflashchart/php-ofc-library/ofc_upload_image.php" \
-            "$oe/sql_upgrade.php"
+            "$oe/library/openflashchart/php-ofc-library/ofc_upload_image.php"
+
+        # sql_upgrade.php content matters: upgradeOpenEMRDatabase takes
+        # the legacy sed path only when both statements it rewrites are
+        # present, and --from= otherwise. Seed a legacy-shaped stub so
+        # fixtures default to the sed path; master-cli-upgrade overlays a
+        # master-shaped stub via extra/ to cover --from=.
+        cat > "$oe/sql_upgrade.php" <<'PHP'
+<?php
+if (!empty($_POST['form_submit'])) {
+    $form_old_version = $_POST['form_old_version'];
+}
+PHP
 
         # version.php content matters: collect_var pulls $v_major out of it
         # and the script branches on $v_major >= 6 (utf8mb4 collation block).

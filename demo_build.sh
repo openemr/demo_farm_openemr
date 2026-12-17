@@ -208,40 +208,43 @@ collect_var () {
 # upgradeOpenEMRDatabase <fromVersion> -- run sql_upgrade.php against the
 # checkout at $OPENEMR, upgrading the demo database from <fromVersion>.
 #
-# Two backends, selected by capability probe against the actual file:
+# Two backends:
 #
-#   1. rel-820 and master: sql_upgrade.php exposes a --from=VERSION CLI arg
-#      (added by openemr#11906, hardened by openemr#13583 which also
-#      refactored the older $form_old_version = $_POST[...] line away).
-#      Inject $_GET['site'] via cat-and-prepend then pass --from= directly.
+#   1. Default -- CLI mode: pass --from=VERSION (sql_upgrade.php has
+#      parsed it since openemr#11906; every tag from v8_2_0 on and master
+#      support it). Inject $_GET['site'] via cat-and-prepend, then run.
 #
-#   2. rel-704 and rel-800: no CLI arg support; sql_upgrade.php's upgrade
-#      block still gates on !empty($_POST['form_submit']) and reads the
-#      from-version from $_POST['form_old_version']. sed-patch both plus
-#      prepend $_GET['site'].
+#   2. Legacy -- form-submit patching, for sql_upgrade.php versions with
+#      no CLI arg support (rel-704, rel-800, and tags up to v8_0_0_3,
+#      which three_a still runs). Their upgrade block gates on
+#      !empty($_POST['form_submit']) and reads the from-version from
+#      $form_old_version = $_POST['form_old_version'];. sed-patch both
+#      plus prepend $_GET['site'].
 #
-# The probe grep-matches BOTH the parser signature (str_starts_with($arg,
-# '--from=')) AND the upgrade-gate signature ($cliFromVersion !== null)
-# in sql_upgrade.php. Both required so a legacy script with a stale
-# comment mentioning '--from=' doesn't trigger a false positive and
-# silently no-op the upgrade in CLI mode. Do not "simplify" back to a
-# single-string grep -- that was the pre-review version and it lets
-# comment-only markers pass. Probing capabilities rather than parsing a
-# version string means forks / feature branches / future release
-# branches auto-route correctly.
-# In the dry-run harness $OPENEMR/sql_upgrade.php is a touched empty stub
-# (tools/build-tests/test.sh), so both greps return false and dry-run
-# takes the sed path. The master-cli-upgrade fixture uses the extra/
-# overlay to seed a stub containing both signatures, exercising the
-# CLI path.
+# The probe looks for the legacy file, not the modern one: take the sed
+# path only when BOTH statements it rewrites are present, otherwise use
+# --from=. An earlier version did the opposite -- it required two exact
+# modern strings ('--from=' parser + `$cliFromVersion !== null` gate)
+# before using the CLI. openemr#16203 (2026-12-14) reworded the gate,
+# the probe missed, the sed path matched nothing, and every master demo
+# with demo data (seven_a, ten_a, eleven_a, edu_a) silently skipped the
+# whole upgrade chain (first visible symptom: missing ip_tracking at
+# login). The legacy text is frozen in old releases, so probing for it
+# can't be broken by future refactors of sql_upgrade.php; requiring both
+# statements keeps a stray comment from routing a modern file to a sed
+# that would match nothing. Do not flip the probe back to matching
+# modern code.
 #
-# Bug the version-detect path fixes: on rel-820 and master the previous
-# sed-only implementation silently no-op'd (the target line was gone in
-# those versions), so $form_old_version resolved to '' and every demo
-# upgrade replayed the full chain from 2.9.0 -- adding several minutes
-# per demo build depending on the intended fromVersion. Mirrors the same
-# fix openemr applied to its release/binary docker devtoolsLibrary in
-# openemr#13583.
+# In the dry-run harness, tools/build-tests/test.sh seeds a legacy-shaped
+# sql_upgrade.php stub (both sed targets), so most fixtures take the sed
+# path. The master-cli-upgrade fixture overlays a master-shaped stub via
+# extra/ to exercise the CLI path.
+#
+# Background: before the probe existed the sed-only implementation
+# silently no-op'd on rel-820 and master (the target line was gone), so
+# $form_old_version resolved to '' and every demo upgrade replayed the
+# full chain from 2.9.0. Mirrors the fix openemr applied to its
+# release/binary docker devtoolsLibrary in openemr#13583.
 #
 # Uses globals: $OPENEMR, $webUser, $LOG
 upgradeOpenEMRDatabase () {
@@ -259,25 +262,22 @@ upgradeOpenEMRDatabase () {
         echo "ERROR: upgradeOpenEMRDatabase: invalid fromVersion '$fromVersion'" >> "$LOG"
         exit 1
     fi
-    # Probe for the executable CLI signatures rather than any '--from='
-    # text: the parser (`str_starts_with($arg, '--from=')`) AND the gate
-    # that lets CLI mode bypass the form_submit check
-    # (`$cliFromVersion !== null`). Both required so a legacy
-    # sql_upgrade.php with a stale comment mentioning '--from=' doesn't
-    # trip a false positive and silently no-op the upgrade in CLI mode.
-    if grep -qF "str_starts_with(\$arg, '--from=')" "$OPENEMR/sql_upgrade.php" 2>/dev/null \
-        && grep -qF "\$cliFromVersion !== null" "$OPENEMR/sql_upgrade.php" 2>/dev/null; then
-        # rel-820+, master: CLI mode with --from=
-        run_action_sh "{ echo \"<?php \\\$_GET['site'] = 'default'; ?>\"; cat $OPENEMR/sql_upgrade.php; } > $OPENEMR/sql_upgrade_temp.php"
-        # Drop privileges to the web user: RootCliGuard (openemr#12267) refuses root for OpenEMR CLI scripts.
-        run_action_sh "su -p -s /bin/sh \"$webUser\" -c \"php -f $OPENEMR/sql_upgrade_temp.php -- --from='${fromVersion}'\" >> $LOG"
-    else
-        # rel-704, rel-800 (and the dry-run empty stub): sed-patch the form_submit gate + inject fromVersion.
+    # Legacy-shaped sql_upgrade.php (both sed targets present) takes the
+    # sed path; anything else takes --from=. See the header comment for
+    # why the probe matches legacy text rather than modern code.
+    if grep -qF "!empty(\$_POST['form_submit'])" "$OPENEMR/sql_upgrade.php" 2>/dev/null \
+        && grep -qF "\$form_old_version = \$_POST['form_old_version'];" "$OPENEMR/sql_upgrade.php" 2>/dev/null; then
+        # rel-704, rel-800, v8_0_0_3: sed-patch the form_submit gate + inject fromVersion.
         run_action_sh "sed -e \"s@!empty(\\\$_POST\\['form_submit'\\])@true@\" <$OPENEMR/sql_upgrade.php >$OPENEMR/sql_upgrade_temp.php"
         run_action_sh "sed -i \"s@\\\$form_old_version = \\\$_POST\\['form_old_version'\\];@\\\$form_old_version = '${fromVersion}';@\" $OPENEMR/sql_upgrade_temp.php"
         run_action_sh "sed -i \"1s@^@<?php \\\$_GET['site'] = 'default'; ?>@\" $OPENEMR/sql_upgrade_temp.php"
         # Drop privileges to the web user: RootCliGuard (openemr#12267) refuses root for OpenEMR CLI scripts.
         run_action_sh "su -p -s /bin/sh \"$webUser\" -c \"php -f $OPENEMR/sql_upgrade_temp.php\" >> $LOG"
+    else
+        # v8_2_0+, master: CLI mode with --from=
+        run_action_sh "{ echo \"<?php \\\$_GET['site'] = 'default'; ?>\"; cat $OPENEMR/sql_upgrade.php; } > $OPENEMR/sql_upgrade_temp.php"
+        # Drop privileges to the web user: RootCliGuard (openemr#12267) refuses root for OpenEMR CLI scripts.
+        run_action_sh "su -p -s /bin/sh \"$webUser\" -c \"php -f $OPENEMR/sql_upgrade_temp.php -- --from='${fromVersion}'\" >> $LOG"
     fi
     run_action rm -f "$OPENEMR"/sql_upgrade_temp.php
 }
